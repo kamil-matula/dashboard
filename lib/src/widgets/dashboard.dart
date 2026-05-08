@@ -38,6 +38,7 @@ class Dashboard<T extends DashboardItem> extends StatefulWidget {
     this.padding = const EdgeInsets.all(0),
     this.shrinkToPlace = true,
     this.slideToTop = true,
+    this.allowOverlap = false,
     this.slotAspectRatio,
     this.slotHeight,
     EditModeSettings? editModeSettings,
@@ -192,6 +193,12 @@ class Dashboard<T extends DashboardItem> extends StatefulWidget {
   /// to be filled with items that starting from the top.
   final bool slideToTop;
 
+  /// When true, items can be dropped on slots already occupied by other
+  /// items. Existing occupants are not displaced — the dropped tile simply
+  /// shares the index with them. Useful when downstream layout persistence
+  /// resolves overlap on its own.
+  final bool allowOverlap;
+
   /// [padding] resolved with [textDirection].
   final TextDirection textDirection;
 
@@ -291,7 +298,8 @@ class _DashboardState<T extends DashboardItem> extends State<Dashboard<T>>
           axis: Axis.vertical,
           itemController: widget.dashboardItemController,
           slotCount: widget.slotCount,
-          scrollToAdded: widget.scrollToAdded);
+          scrollToAdded: widget.scrollToAdded,
+          allowOverlap: widget.allowOverlap);
       _setOnNextFrame();
     }
 
@@ -305,7 +313,8 @@ class _DashboardState<T extends DashboardItem> extends State<Dashboard<T>>
           axis: Axis.vertical,
           itemController: widget.dashboardItemController,
           slotCount: widget.slotCount,
-          scrollToAdded: widget.scrollToAdded);
+          scrollToAdded: widget.scrollToAdded,
+          allowOverlap: widget.allowOverlap);
       _setOnNextFrame();
     }
 
@@ -401,7 +410,8 @@ class _DashboardState<T extends DashboardItem> extends State<Dashboard<T>>
                 axis: Axis.vertical,
                 itemController: widget.dashboardItemController,
                 slotCount: widget.slotCount,
-                scrollToAdded: widget.scrollToAdded);
+                scrollToAdded: widget.scrollToAdded,
+                allowOverlap: widget.allowOverlap);
           }
         });
       } else {
@@ -416,7 +426,8 @@ class _DashboardState<T extends DashboardItem> extends State<Dashboard<T>>
               axis: Axis.vertical,
               itemController: widget.dashboardItemController,
               slotCount: widget.slotCount,
-              scrollToAdded: widget.scrollToAdded);
+              scrollToAdded: widget.scrollToAdded,
+              allowOverlap: widget.allowOverlap);
         }
       }
     }

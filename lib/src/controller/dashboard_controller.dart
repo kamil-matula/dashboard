@@ -233,6 +233,9 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
   ///
   late bool slideToTop;
 
+  ///
+  late bool allowOverlap;
+
   late bool scrollToAdded;
 
   bool _isEditing = false;
@@ -284,7 +287,7 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
       }
     }
 
-    if (editSession!.isEqual) {
+    if (editSession!.isEqual && editSession!.displaced.isEmpty) {
       cancelEditSession();
       editSession = null;
       notifyListeners();
@@ -544,7 +547,8 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
   bool? shrinkOnMove;
 
   ///
-  ItemLayout? tryMount(int value, ItemLayout itemLayout) {
+  ItemLayout? tryMount(int value, ItemLayout itemLayout,
+      {bool ignoreCollisions = false}) {
     var shrinkToPlaceL = shrinkOnMove ?? shrinkToPlace;
 
     var r = getIndexCoordinate(value);
@@ -572,6 +576,9 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
         }
       } else {
         // Fit viewport
+        if (ignoreCollisions) {
+          return n;
+        }
         var overflows = getOverflowsAlt(n);
         if (overflows.where((element) => element != null).isEmpty) {
           // both null
@@ -783,6 +790,7 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
     required bool? shrinkOnMove,
     required ViewportOffset viewportOffset,
     required bool scrollToAdded,
+    required bool allowOverlap,
   }) {
     this.shrinkOnMove = shrinkOnMove;
     this.itemController = itemController;
@@ -791,6 +799,7 @@ class _DashboardLayoutController<T extends DashboardItem> with ChangeNotifier {
     this.slotCount = slotCount;
     this.animateEverytime = animateEverytime;
     this.scrollToAdded = scrollToAdded;
+    this.allowOverlap = allowOverlap;
     _axis = axis;
     _isAttached = true;
     _viewportOffset = viewportOffset;
@@ -836,6 +845,10 @@ class _EditSession {
         editing.height == editingOrigin.height;
   }
 
+  /// Items that were displaced by the editing item (allowOverlap path).
+  /// These count as changes alongside [editing] when the session saves.
+  final Set<String> displaced = <String>{};
+
   List<String> get _changes {
     var changes = <String>[];
     if (!isEqual) {
@@ -851,6 +864,7 @@ class _EditSession {
       }
       changes.add(editing.id);
     }
+    changes.addAll(displaced.where((id) => !changes.contains(id)));
 
     return changes;
   }

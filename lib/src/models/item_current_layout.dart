@@ -669,7 +669,8 @@ class _ItemCurrentLayout extends ChangeNotifier implements ItemLayout {
 
     var i = _layoutController.getIndex([newStartX, newStartY]);
 
-    if (_layoutController._indexesTree.containsKey(i)) {
+    if (!_layoutController.allowOverlap &&
+        _layoutController._indexesTree.containsKey(i)) {
       _layoutController._indexItem(
           ItemLayout(
               startX: startX,
@@ -694,7 +695,8 @@ class _ItemCurrentLayout extends ChangeNotifier implements ItemLayout {
             maxHeight: maxHeight,
             maxWidth: maxWidth,
             minWidth: minWidth,
-            minHeight: minHeight));
+            minHeight: minHeight),
+        ignoreCollisions: _layoutController.allowOverlap);
 
     if (nLayout != null) {
       var c = o.startX != nLayout.startX ||
@@ -703,6 +705,24 @@ class _ItemCurrentLayout extends ChangeNotifier implements ItemLayout {
           o.height != nLayout.height;
       var xDif = nLayout.startX - startX;
       var yDif = nLayout.startY - startY;
+
+      var displacedIds = <String>{};
+      if (_layoutController.allowOverlap) {
+        final newIndexes = _layoutController.getItemIndexes(nLayout);
+        for (final idx in newIndexes) {
+          final occupant = _layoutController._indexesTree[idx];
+          if (occupant != null && occupant != id) {
+            displacedIds.add(occupant);
+          }
+        }
+        for (final dispId in displacedIds) {
+          final dispLayout = _layoutController._layouts![dispId];
+          if (dispLayout != null) {
+            _layoutController._removeFromIndexes(dispLayout.origin, dispId);
+          }
+        }
+      }
+
       _startX = nLayout.startX;
       _startY = nLayout.startY;
       _width = nLayout.width;
@@ -717,6 +737,19 @@ class _ItemCurrentLayout extends ChangeNotifier implements ItemLayout {
       }
 
       save();
+
+      for (final dispId in displacedIds) {
+        final dispLayout = _layoutController._layouts![dispId];
+        if (dispLayout != null) {
+          dispLayout._height = null;
+          dispLayout._width = null;
+          dispLayout._startX = null;
+          dispLayout._startY = null;
+          _layoutController.mountToTop(dispId, 0);
+          _layoutController.editSession?.displaced.add(dispId);
+        }
+      }
+
       if (!c) {
         _change = false;
       }
