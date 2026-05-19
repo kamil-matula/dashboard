@@ -57,10 +57,12 @@ class _DashboardItemWidgetState extends State<_DashboardItemWidget>
     _animationController.dispose();
     _multiplierAnimationController.dispose();
     widget.itemCurrentLayout.removeListener(_listen);
+    widget.offset.removeListener(_listen);
     super.dispose();
   }
 
   _listen() {
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -74,7 +76,20 @@ class _DashboardItemWidgetState extends State<_DashboardItemWidget>
     _multiplierAnimationController = AnimationController(
         vsync: this, value: 0, duration: widget.editModeSettings.duration);
     widget.itemCurrentLayout.addListener(_listen);
+    // Subscribe directly to the viewport offset so the tile can update its
+    // Positioned on every scroll without forcing the parent _DashboardStack
+    // to rebuild the entire children list.
+    widget.offset.addListener(_listen);
     super.initState();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DashboardItemWidget old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.offset, widget.offset)) {
+      old.offset.removeListener(_listen);
+      widget.offset.addListener(_listen);
+    }
   }
 
   _ItemCurrentPosition? get _resizePosition =>

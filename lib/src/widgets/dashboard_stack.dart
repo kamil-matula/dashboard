@@ -51,6 +51,8 @@ class _DashboardStackState<T extends DashboardItem>
   @override
   void didUpdateWidget(covariant _DashboardStack<T> old) {
     _widgetsMap.clear();
+    _lastStartY = null;
+    _lastEndY = null;
     super.didUpdateWidget(old);
   }
 
@@ -65,6 +67,8 @@ class _DashboardStackState<T extends DashboardItem>
   @override
   void didChangeDependencies() {
     _widgetsMap.clear();
+    _lastStartY = null;
+    _lastEndY = null;
     super.didChangeDependencies();
   }
 
@@ -80,7 +84,31 @@ class _DashboardStackState<T extends DashboardItem>
     super.dispose();
   }
 
+  int? _lastStartY;
+  int? _lastEndY;
+
   void _listen() {
+    final verticalEdge = widget.dashboardController.verticalSlotEdge;
+    if (verticalEdge <= 0 || !viewportDelegate.resolvedConstrains.hasBoundedHeight) {
+      setState(() {});
+      return;
+    }
+
+    final pixels = viewportOffset.pixels;
+    final viewportHeight = viewportDelegate.resolvedConstrains.maxHeight;
+    final newStartY =
+        ((pixels - widget.cacheExtend) / verticalEdge).floor();
+    final newEndY =
+        ((pixels + viewportHeight + widget.cacheExtend) / verticalEdge).ceil();
+
+    if (newStartY == _lastStartY && newEndY == _lastEndY) {
+      // Same visible slot range — tiles update their own Positioned via their
+      // offset listener; the Stack itself does not need to rebuild.
+      return;
+    }
+
+    _lastStartY = newStartY;
+    _lastEndY = newEndY;
     setState(() {});
   }
 
