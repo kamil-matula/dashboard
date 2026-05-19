@@ -50,7 +50,12 @@ class _DashboardStackState<T extends DashboardItem>
 
   @override
   void didUpdateWidget(covariant _DashboardStack<T> old) {
-    _widgetsMap.clear();
+    // Preserve _widgetsMap across parent rebuilds — only drop stale entries.
+    // The previous unconditional `_widgetsMap.clear()` ran on every parent
+    // rebuild (NestedScrollView constraint changes, ancestor setState, etc.)
+    // and forced all 20+ tiles to re-mount through `itemBuilder`, producing
+    // 60ms+ BUILD spikes during scroll.
+    _syncCacheToControllerItems();
     super.didUpdateWidget(old);
   }
 
@@ -64,8 +69,20 @@ class _DashboardStackState<T extends DashboardItem>
   ///
   @override
   void didChangeDependencies() {
-    _widgetsMap.clear();
+    // Same reasoning as didUpdateWidget — preserve the cache across ancestor
+    // InheritedWidget updates.
+    _syncCacheToControllerItems();
     super.didChangeDependencies();
+  }
+
+  /// Remove cache entries whose items no longer exist in the controller,
+  /// so deleted items stop rendering. Add/missing items are added lazily by
+  /// the addWidget loop in build().
+  void _syncCacheToControllerItems() {
+    if (_widgetsMap.isEmpty) return;
+    final itemIds = widget.dashboardController.itemController._items.keys.toSet();
+    _widgetsMap.removeWhere((key, _) => !itemIds.contains(key));
+    _keys.removeWhere((key, _) => !itemIds.contains(key));
   }
 
   @override
@@ -234,17 +251,14 @@ class _DashboardStackState<T extends DashboardItem>
       }
     }
 
-    var needDelete = [...afterIt, ...beforeIt];
-
     var edit = widget.dashboardController.editSession?.editing;
 
-    for (var n in needDelete) {
-      if (!needs.contains(n) && n != edit?.id) {
-        _widgetsMap.remove(n);
-      }
-    }
-
-    for (var n in needs) {
+    // Keep all built tiles cached in _widgetsMap. Evicting tiles outside the
+    // visible+cache range forces a full widget-tree reconstruction (including
+    // chart widgets) when the user scrolls back to them, which produces 50ms+
+    // BUILD spikes during rapid up/down scrolling. Mount everything once;
+    // dashboards have a bounded number of items, so memory is not a concern.
+    for (var n in [...afterIt, ...beforeIt, ...needs]) {
       if (!_widgetsMap.containsKey(n)) {
         addWidget(n);
       }
